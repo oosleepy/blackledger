@@ -1,0 +1,53 @@
+#1
+  -making a money payment backend architecture
+  -needs to be concurrent with proper event type system so that everythign can be 
+   easily debugged at any time using jaegar nats sagas etc 
+
+  Stack
+    -GO and gRPC(medium for services)
+    -psql(db money etc) redis(rate limiting, cache) nata(events i think)
+    -open telemetry , jaegar , prometheus , grafana
+    -k9, docker, github ci actions, kubernetes
+
+  why go?
+    -cuz its has that one single static binary -> can be used to run the program
+    -concurrency, the net/https and other libraries 
+    -easy to read ig 
+
+  Directory Struct?
+    -one repo all services
+    -cmd -> main of each services
+    -internal -> logic of each services 
+    -db ->db services
+    -proto ->gRPC 
+    -deploy -> psql prometheus grafana
+    -api -> http req and helpers
+
+    -docker compose 
+    -makefile
+
+  Extras
+    -docker compose up -d => -d is bascially run it in background no logs in internal
+    -docker compose down => stops container , keeps data
+    -docker compose down -v => stops containers , removes data also 
+    -docker compose yml
+      -postgres
+        - health check of postgres -> check if postgres is ready for 5s 3s 10tries using pg_isready command
+      - nats
+        - command -> used to check if events ready on that port
+        -input port -> 4222
+        -output port -> 8222
+        -curling curl -s localhost:8222/healthz checks if the nats is working
+    -Slog -> a better logging thing with time and stuff can be used for filering
+
+ Graceful Shutdown mechanism
+  -IF ctrl + c or programs calls services off end then it needs to shutdown gracefully
+  -so we create context checks when this is called which is ctx 
+  -so now <-ctx.Done() makes the program wait at that line till the ctx becomes Done and it becomes done when program is calle to end
+  -so shutdown begins
+  -then we basically have shutdown ctx a 10 secondtimer that waits for current req for 10 sec and after 10 sec no matter waht it neds
+  -so we crate a shudownctx 10 sec timer using ctxwithtimeout for 10 seconds
+  -then feed it into teh srv.shutdown(shutdownctx) so it waits for shutdownctx to be done whic becomes done at 10sec then ends
+  -then it runs the defer commans of stop and cancel which basically does cleanup
+
+
