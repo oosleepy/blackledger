@@ -131,3 +131,46 @@
     - never edit migrations just create a new migration if u have to change once u apply teh migration
 
   -DB is way more deeper i didnt write/explain all of it here
+
+#3
+  
+  SQLC ?
+    -will be using sqlc to talk to postgres from go
+    -sqlc -> we write real sql ; it reads teh schema and queries and write go that we woudl have written by hand
+             we also set like options and where generated file go path and emit options and type mappings also in yaml files
+             basically reads our sql queries from the sql files converts it into go code correctly with all teh proper data type mappings and convets all tabls to structs json format
+    - we format the queries file for sqlc in sql with teh top of each query having name: NAME : output(or the number of rows that come back)
+      one return -> (output,error)
+      many returns -> ([output],error)
+      exec returns -> returns nothign -> used to do like actions on the debit
+    -with the name we can call liek  for example q.NAME(ctx,id)
+    -using like for listentriesbyaccount we have mulitple input so 
+      q.listentriesbyaccount(ctx,walletdb.listentreisbbyaccount{
+          accountid:accountid
+          isetthisname:namerandomyk
+        })
+      to do this we do @ liek accountid = @accountid makes the let side of teh json that
+      so in this command it would have some where    name =@isetthisname  so now this shows that
+    - so now sqlc generate will generate the go code in the path we gave in sqlc.yaml
+    -another adv -> if i werer to make a schema liek a namign error in the sql queries i write then i do sqlc generate it will be able to know the error for example
+     if i did liek for table accbal i wrot in query accball then when i run sqlc generate it would give error thtat the column doesnt exist
+
+  why a connectionpool?
+    - a new postgres connections -> expensive -> becuase it has TCP hanshake + auth + whoel backend process
+    -connection pool basically keeps a number of connections available and as http req comes the connections are given 
+    -settings we could use includes => minConn, maxConn , MaxidleTimeout, MaxConnLifeTime, HealthCheckPeriod, connectionTimeout
+    -we also add a check which checks the pools connection before retunring it to check if any are down
+
+  Wallet Store?
+    -basically 2ns layer of wallet service
+    layers = 
+      1) cmd/wallet (main config and http server)
+      2) wallet store (uses the database transactions, converts errors from sqlc to normal understanndable ones)
+      3) walletdb.Queries (gen by sqlc contains go code fo teh sqlc we wrote along with mappign and emits we configured)(one method per query)
+      4) pgxpool (basically the pool of connectiosno we created)
+      5) posgressql (the acutal thing)
+
+    - so we also create aliases for all the type generated in teh sqlc models.go yk so that we can one use those as short aliases and also the callers 
+      would never call the walletdb package it will only call the wallet package ie the walletstore.go file yk (its better writtein in comments ig)
+
+
