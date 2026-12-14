@@ -174,3 +174,49 @@
       would never call the walletdb package it will only call the wallet package ie the walletstore.go file yk (its better writtein in comments ig)
 
 
+  Atomic Transactions?
+    - basically atomicity yk like begin commit rollback all that and it is ensured by usign BEGIN,COMMIT and ROLLBACK commands
+    - SO sqlc gives us a function that comes with the BEGIN,COMMIT,ROLLBACK on its own so easy to do or else if not for the function we would have had to write the
+      BEGIN COMMIT ROLLBACK all on our own
+    -This function is called inTx(ctx,fn)
+   NOTE: inside inTx, use ONLY q, never s.pool or s.queries (or store methods).
+      why => the transaction lives on ONE connection (borrowed from the pool).
+               s.pool / s.queries grab a DIFFERENT connection, so that query:
+              - can't see my uncommitted rows
+              - isn't rolled back with the transaction
+              → breaks "all or nothing"
+      EG:=
+      Here's a concrete one: Alice pays Bob $20. In the ledger that's three rows that belong together:
+
+        a journal row: "Alice → Bob"
+        a debit entry on Alice's account: −$20
+        a credit entry on Bob's account: +$20
+        Without inTx, each insert commits on its own:
+
+        tx, _ := s.queries.CreateTransaction(ctx, "Alice pays Bob") // saved
+        s.queries.CreateEntry(ctx, /* Alice, debit, 2000 */)        // saved
+        // 💥 server crashes / network drops here
+        s.queries.CreateEntry(ctx, /* Bob, credit, 2000 */)         // never happens
+        Alice lost $20 and Bob got nothing. The money vanished.
+
+        With inTx, all three are in one transaction:
+
+        err := s.inTx(ctx, func(q *walletdb.Queries) error {
+          tx, err := q.CreateTransaction(ctx, "Alice pays Bob")
+          if err != nil { return err }
+
+          if _, err := q.CreateEntry(ctx, /* Alice, debit, 2000 */); err != nil { return err }
+          if _, err := q.CreateEntry(ctx, /* Bob, credit, 2000 */); err != nil { return err }
+          return nil
+        })
+        If anything fails or crashes partway, the rollback throws away all three rows. If everything succeeds, the commit saves all three at once. There's never a moment where only Alice's side exists.
+
+  Ledger.go vs Store.go
+    -Store =  simple methods of the store [create,get,balance,list entries]
+    -Ledger = everything abt posting posting, liek poisting new transaction etc etc
+  
+  inTx aint all that clear 
+
+
+
+
